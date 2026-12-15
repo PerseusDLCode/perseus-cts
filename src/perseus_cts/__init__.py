@@ -25,6 +25,13 @@ from perseus_cts.cts_resolver import (
 )
 from perseus_cts.chunker import Chunker
 from perseus_cts.commentary import CommentaryLink, CommentaryLookup, links_for_passage
+from perseus_cts.urn import (
+    is_doubled,
+    passage_components,
+    passage_of,
+    split_passage,
+    version_urn_of,
+)
 
 __all__ = [
     "NS",
@@ -55,4 +62,9 @@ __all__ = [
     "CommentaryLink",
     "CommentaryLookup",
     "links_for_passage",
+    "is_doubled",
+    "passage_components",
+    "passage_of",
+    "split_passage",
+    "version_urn_of",
 ]

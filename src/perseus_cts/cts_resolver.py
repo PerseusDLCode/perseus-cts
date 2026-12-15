@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import warnings
 from collections.abc import Iterator
 from copy import deepcopy
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ from lxml import etree
 from perseus_cts.constants import NS, TEI_NS, XML_NS
 from perseus_cts.models import CitationChunk, CitationRecord
 from perseus_cts.models.document import LenientTEIDocument
+from perseus_cts.urn import split_passage
 
 _QUOTE = re.compile(r'(["\'][^"\']*["\'])')
 _BARE_ELEMENT = re.compile(r"(?<![:\w@])([A-Za-z_][A-Za-z0-9_\-]*)(?![\w\-:(])")
@@ -303,6 +305,7 @@ class CTSResolver:
     ) -> None:
         self._refsDecl_id = f"{refsDecl_id}-{chunk_unit}" if chunk_unit else refsDecl_id
         self._chunk_unit_override = chunk_unit
+        self._warned_doubled_urn = False
         root = tei_doc.root
 
         try:
@@ -421,13 +424,7 @@ class CTSResolver:
     def resolve(self, urn: str) -> etree._Element:
         """Return the element identified by the full CTS URN."""
 
-        # split the urn into base and passage citation
-        pattern = r"^(.+):([^:]+)$"
-        m = re.match(pattern, urn)
-        if m is None:
-            raise CitationError(f"URN is not valid: {urn}")
-
-        base, passage = m.group(1), m.group(2)
+        base, passage = split_passage(urn)
         if base != self._base_urn:
             raise CitationError(
                 "URN base does not match document."
@@ -463,7 +460,7 @@ class CTSResolver:
         )
 
         if children:
-            next_delim = children[0].get("delim", ".")
+            next_delim = children[0].get("delim", ":")
             token, sep, rest = passage.partition(next_delim)
             if not sep:
                 token = passage
@@ -595,6 +592,13 @@ class CTSResolver:
             candidates: list[etree._Element] = self._match(match_expr, context)
             for cand in candidates:
                 val = self._eval_use(cs, cand, context)
+                if val.startswith("urn:cts:") and not self._warned_doubled_urn:
+                    self._warned_doubled_urn = True
+                    warnings.warn(
+                        f"{self._base_urn}: citeStructure unit={unit!r} cites a whole "
+                        f"URN ({val}) as a passage, so this text's URNs are doubled. "
+                        f"Remove that level from the refsDecl."
+                    )
                 yield _CSNode(
                     cs=cs,
                     element=cand,
@@ -1034,7 +1038,7 @@ class CTSResolver:
         pairs = self._candidates_at_level(target_cs)
         for i, (elem, urn, unit) in enumerate(pairs):
             yield CitationChunk(
-                base_urn=urn.rsplit(":", 1)[0],
+                base_urn=self._base_urn,
                 cts_urn=urn,
                 unit=unit,
                 elements=[elem],
