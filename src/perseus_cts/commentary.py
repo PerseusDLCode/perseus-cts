@@ -17,6 +17,7 @@ from lxml import etree
 
 from perseus_cts.constants import NS, TEI_NS, XML_ID, XML_PARSER
 from perseus_cts.models.cts_catalog import CTSCatalog, CTSVersion
+from perseus_cts.urn import split_passage
 
 _SEG_TAG = f"{{{TEI_NS}}}seg"
 _DIV_TAG = f"{{{TEI_NS}}}div"
@@ -105,7 +106,7 @@ def _parse_link_target(target: str) -> tuple[str | None, str, str]:
     anchor_id = anchor.lstrip("#")
 
     if ref.startswith("urn:cts:"):
-        work_urn, _, citation = ref.rpartition(":")
+        work_urn, citation = split_passage(ref)
         return work_urn, citation, anchor_id
     return None, ref, anchor_id
 
