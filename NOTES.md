@@ -17,7 +17,7 @@ are corpus-level infrastructure, not MVP-specific code. Other projects —
 MVP. The extraction makes the dependency explicit and the code independently
 testable.
 
-The package has 161 passing tests. MVP consumes it via:
+MVP consumes it via:
 
 ```toml
 "perseus-cts @ git+https://github.com/PerseusDLCode/perseus-cts.git"
@@ -121,8 +121,9 @@ These two operations should be inverses: `resolve(generate(e)) is e` and
 is read directly; anything else is evaluated with the candidate element as
 context, bare element names prefixed as in `@match`, and a numeric result
 written without a trailing `.0`. Every reader of `@use` goes through
-`_use()`, so resolve, generate, citations, TOC and milestone chunks agree.
-Before this, a non-attribute `@use` generated empty values and never
+`_eval_use()`, so resolve, generate, citations, TOC and milestone chunks agree.
+`position()` is special-cased as the candidate's rank among its siblings
+matched by the same citeStructure. Before this, a non-attribute `@use` generated empty values and never
 resolved. The case that forced it: ShakeDraCor editions carry the Folger
 Through-Line-Number only in `@xml:id` (`ftln-0034`), and are cited by it
 through `use="string(number(substring-after(@xml:id, 'ftln-')))"`.

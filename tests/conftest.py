@@ -1,4 +1,11 @@
-from pathlib import Path
-import sys
+from __future__ import annotations
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+import textwrap
+from pathlib import Path
+
+
+def write_cts(directory: Path, *parts: str, content: str) -> Path:
+    p = directory.joinpath(*parts)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(textwrap.dedent(content), encoding="utf-8")
+    return p
