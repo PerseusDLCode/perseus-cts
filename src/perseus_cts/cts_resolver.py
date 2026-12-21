@@ -15,6 +15,7 @@ from perseus_cts.models.document import LenientTEIDocument
 from perseus_cts.urn import split_passage
 
 _QUOTE = re.compile(r'(["\'][^"\']*["\'])')
+_PLAIN_ATTR = re.compile(r"@[A-Za-z_][\w.\-]*(:[A-Za-z_][\w.\-]*)?")
 _BARE_ELEMENT = re.compile(r"(?<![:\w@])([A-Za-z_][A-Za-z0-9_\-]*)(?![\w\-:(])")
 
 # TEI's own model.milestoneLike class: empty markers that punctuate a
@@ -381,7 +382,7 @@ class CTSResolver:
         semantics here and would evaluate as if position() answers node-set
         size 1's position, i.e. always "1"."""
         use_attr = cs.get("use", "@n")
-        if use_attr.startswith("@"):
+        if _PLAIN_ATTR.fullmatch(use_attr):
             return cand.get(_attr_name(use_attr[1:]), "")
         if use_attr.strip() == "position()" and context is not None:
             candidates = self._match(cs.get("match", ""), context)
@@ -393,9 +394,19 @@ class CTSResolver:
             _prefix_match_expr(use_attr, self._doc_prefix),
             namespaces=self._ns_map,
         )
-        if not isinstance(results, list):
-            return str(results)
-        return str(results[0]) if results else ""
+        if isinstance(results, list):
+            if not results:
+                return ""
+            first = results[0]
+            if isinstance(first, etree._Element):
+                return str(first.xpath("string()"))
+            return str(first)
+        if isinstance(results, bool):
+            return "true" if results else "false"
+        # XPath numbers are always floats; cite 34, not 34.0.
+        if isinstance(results, float) and results.is_integer():
+            return str(int(results))
+        return str(results)
 
     def _match(self, expr: str, context: etree._Element) -> list[etree._Element]:
         """Evaluate a citeStructure match expression against context."""
@@ -1049,12 +1060,8 @@ class CTSResolver:
 
     def _milestone_chunks(self, target_cs: etree._Element) -> Iterator[CitationChunk]:
         match_expr = target_cs.get("match", "")
-        use_attr = target_cs.get("use", "@n")
         unit = target_cs.get("unit", "")
         delim = target_cs.get("delim", " ")
-
-        def _val(ms: etree._Element) -> str:
-            return ms.get(_attr_name(use_attr[1:]), "") if use_attr.startswith("@") else ""
 
         # Like every other citeStructure level, a milestone-like level's
         # @match is relative to its *parent* level's matched element (e.g.
@@ -1064,7 +1071,7 @@ class CTSResolver:
         # accumulated down to them, so nested milestone schemes resolve
         # against the right context and get a complete URN.
         milestones: list[tuple[etree._Element, str]] = [
-            (ms, prefix + delim + _val(ms))
+            (ms, prefix + delim + self._eval_use(target_cs, ms, context))
             for prefix, context in self._milestone_contexts(target_cs)
             for ms in self._match(match_expr, context)
         ]
